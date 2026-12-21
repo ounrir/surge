@@ -1,16 +1,10 @@
 name: Update AdGuard DNS rules
 
 on:
-  schedule:
-    - cron: '17 0 * * 1'
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: write
-
-concurrency:
-  group: update-domain-sets
-  cancel-in-progress: false
 
 jobs:
   update:
@@ -18,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: rule-set
 
       - name: Generate AdGuard DNS rules
         shell: bash
@@ -40,4 +34,4 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Update AdGuard DNS rules' -m "$summary"
-          git push origin HEAD:main
+          git push origin HEAD:rule-set
