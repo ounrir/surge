@@ -14,4 +14,42 @@ concurrency:
 
 jobs:
   update:
-    uses: ounrir/surge/.github/workflows/update-adguard-dns-rules.yml@rule-set
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: source
+          persist-credentials: false
+
+      - uses: actions/checkout@v4
+        with:
+          ref: rule-set
+          path: rule-set
+
+      - name: Generate AdGuard DNS rules
+        shell: bash
+        working-directory: source
+        run: |
+          set -euo pipefail
+
+          curl -fsSL --retry 3 https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt \
+            | python3 AdGuardSDNSFilter/convert.py
+          cp AdGuardSDNSFilter/*.list ../rule-set/AdGuardSDNSFilter/
+
+      - name: Commit changes
+        shell: bash
+        working-directory: rule-set
+        run: |
+          set -euo pipefail
+
+          git add -- AdGuardSDNSFilter/*.list
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+
+          summary=$(git diff --cached --numstat | awk '{printf "%s: +%s -%s\n", $3, $1, $2}')
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update AdGuard DNS rules' -m "$summary"
+          git push origin HEAD:rule-set
