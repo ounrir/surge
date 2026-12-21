@@ -1,4 +1,4 @@
-name: Update domain sets
+name: Update AdGuard DNS rules
 
 on:
   schedule:
@@ -20,38 +20,24 @@ jobs:
         with:
           ref: main
 
-      - name: Generate domain sets
+      - name: Generate AdGuard DNS rules
         shell: bash
         run: |
           set -euo pipefail
 
-          curl -fsSL --retry 3 https://raw.githubusercontent.com/felixonmars/dnsmasq-china-list/master/accelerated-domains.china.conf \
-            | sed -nE 's@^server=/([^/]+)/[^/]+$@.\1@p' \
-            | LC_ALL=C sort -u > china.txt
-
           curl -fsSL --retry 3 https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt \
             | python3 AdGuardSDNSFilter/convert.py
-
-          test -s china.txt
 
       - name: Commit changes
         shell: bash
         run: |
-          git add -- china.txt AdGuardSDNSFilter/*.list
+          git add -- AdGuardSDNSFilter/*.list
           if git diff --cached --quiet; then
             exit 0
-          fi
-
-          if git diff --cached --quiet -- china.txt; then
-            title='Update AdGuard DNS rules'
-          elif git diff --cached --quiet -- AdGuardSDNSFilter/*.list; then
-            title='Update China domain set'
-          else
-            title='Update China domain set and AdGuard DNS rules'
           fi
 
           summary=$(git diff --cached --numstat | awk '{printf "%s: +%s -%s\n", $3, $1, $2}')
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "$title" -m "$summary"
+          git commit -m 'Update AdGuard DNS rules' -m "$summary"
           git push origin HEAD:main

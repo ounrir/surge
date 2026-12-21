@@ -1,9 +1,3 @@
-## DOMAIN-SET
-
-| Source | Output |
-| --- | --- |
-| [dnsmasq-china-list](https://github.com/felixonmars/dnsmasq-china-list) | [china.txt](./china.txt) |
-
 ## RULE-SET
 
 Source: [AdGuardSDNSFilter](https://github.com/AdguardTeam/AdGuardSDNSFilter)
