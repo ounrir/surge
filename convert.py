@@ -1,6 +1,7 @@
 """从标准输入读取 AdGuard DNS filter，仅转换域名规则。"""
 import re
 import sys
+from ipaddress import AddressValueError, IPv4Address
 from pathlib import Path
 
 
@@ -11,14 +12,28 @@ def host_rules(mask):
     anchor, host, end = match.groups()
     literal = "*" not in host
     if literal and anchor == "||" and end:
+        # IPv4 字面量只匹配目标主机本身，避免按域名后缀匹配。
+        if host[-1].isdigit():
+            try:
+                IPv4Address(host)
+            except AddressValueError:
+                pass
+            else:
+                return [f"DOMAIN,{host}"]
         return [f"DOMAIN-SUFFIX,{host}"]
-    if literal and ((anchor == "|" and end) or
-                    (not anchor and not end and not host.startswith("."))):
+    if literal and anchor == "|" and end:
         return [f"DOMAIN,{host}"]
+    if literal and not anchor and not end and not host.startswith("."):
+        # 裸域名按精确匹配处理，无效域名片段使用 Adblock 的子串语义。
+        if re.fullmatch(r"[a-zA-Z0-9_](?:[a-zA-Z0-9_-]*[a-zA-Z0-9_])?"
+                        r"(?:\.[a-zA-Z0-9_](?:[a-zA-Z0-9_-]*[a-zA-Z0-9_])?)*", host):
+            return [f"DOMAIN,{host}"]
+        return [f"DOMAIN-KEYWORD,{host}"]
 
     pattern = host if end else host + "*"
     if anchor == "||":
-        patterns = [pattern, "*." + pattern]
+        # Surge 的 * 可跨越点号，已有前导 * 时足以覆盖子域名。
+        patterns = [pattern] if pattern.startswith("*") else [pattern, "*." + pattern]
     else:
         patterns = [pattern if anchor else "*" + pattern]
     return ["DOMAIN-WILDCARD," + re.sub(r"\*+", "*", p) for p in patterns]
