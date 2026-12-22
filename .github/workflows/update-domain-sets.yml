@@ -34,8 +34,8 @@ jobs:
           set -euo pipefail
 
           curl -fsSL --retry 3 https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt \
-            | python3 AdGuardSDNSFilter/convert.py
-          cp AdGuardSDNSFilter/*.list ../rule-set/AdGuardSDNSFilter/
+            | python3 convert.py
+          cp block-important.list block.list allow.list ../rule-set/AdGuardSDNSFilter/
 
       - name: Commit changes
         shell: bash

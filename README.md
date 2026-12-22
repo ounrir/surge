@@ -2,7 +2,7 @@
 
 Source: [AdGuardSDNSFilter](https://github.com/AdguardTeam/AdGuardSDNSFilter)
 
-The [converter](./AdGuardSDNSFilter/convert.py) generates rule sets published on the [rule-set branch](https://github.com/ounrir/surge/tree/rule-set).
+The [converter](./convert.py) generates rule sets published on the [rule-set branch](https://github.com/ounrir/surge/tree/rule-set).
 
 | Output | Description |
 | --- | --- |
