@@ -2,7 +2,6 @@ DOMAIN-SUFFIX,cn
 DOMAIN-SUFFIX,xhscdn.com
 DOMAIN-SUFFIX,steamserver.net
 DOMAIN-SUFFIX,steamcontent.com
-IP-ASN,906,no-resolve
 IP-ASN,45102,no-resolve
 IP-ASN,24429,no-resolve
 IP-ASN,132203,no-resolve
