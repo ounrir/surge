@@ -1,6 +1,7 @@
 """从标准输入读取 AdGuard DNS filter，仅转换域名规则。"""
 import re
 import sys
+from collections import defaultdict
 from ipaddress import AddressValueError, IPv4Address
 from pathlib import Path
 
@@ -39,6 +40,59 @@ def host_rules(mask):
     return ["DOMAIN-WILDCARD," + re.sub(r"\*+", "*", p) for p in patterns]
 
 
+def optimize_block(entries):
+    # 保留普通规则的顺序，组内也沿用原始通配符顺序。
+    output = []
+    remaining = set()
+    groups = defaultdict(list)
+    pending = []
+    keywords = set()
+    for rule in sorted(entries):
+        if not rule.startswith("DOMAIN-WILDCARD,"):
+            output.append(rule)
+            continue
+
+        pattern = rule.split(",", 1)[1]
+        remaining.add(pattern)
+        # 最后一个 * 所在的标签可能只固定了一部分，必须整个跳过。
+        suffix = pattern.rsplit("*", 1)[-1].partition(".")[2]
+        if re.fullmatch(r"[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)+", suffix):
+            groups["DOMAIN-SUFFIX", suffix].append(pattern)
+            continue
+
+        keyword = max((part.strip(".") for part in pattern.split("*")), key=len)
+        if keyword:
+            keywords.add(keyword)
+            pending.append(pattern)
+        else:
+            remaining.remove(pattern)
+            output.append(rule)
+
+    # 较短的必要子串可覆盖包含它的关键词。多个候选同时命中时优先选最长的。
+    keys = []
+    for key in sorted(keywords, key=lambda k: (len(k), k)):
+        if not any(short in key for short in keys):
+            keys.append(key)
+    keys.sort(key=lambda k: (-len(k), k))
+    for pattern in pending:
+        key = next(k for k in keys if k in pattern)
+        groups["DOMAIN-KEYWORD", key].append(pattern)
+
+    for (kind, value), patterns in sorted(groups.items(), reverse=True):
+        for pattern in patterns:
+            required = pattern.endswith("." + value) if kind == "DOMAIN-SUFFIX" else value in pattern
+            if not required or pattern not in remaining:
+                raise ValueError(f"无效或重复的通配符分组 {kind},{value} / {pattern}")
+            remaining.remove(pattern)
+        condition = ",".join(f"(DOMAIN-WILDCARD,{p})" for p in patterns)
+        if len(patterns) > 1:
+            condition = f"(OR,({condition}))"
+        output.append(f"AND,(({kind},{value}),{condition})")
+    if remaining:
+        raise ValueError("通配符分组后丢失规则")
+    return output
+
+
 def convert(lines):
     rules = {line.strip() for line in lines}
     rules = {rule for rule in rules if rule and not rule.startswith(("!", "#"))}
@@ -69,8 +123,10 @@ def convert(lines):
     if not groups["block"]:
         raise ValueError("输入中没有可转换的普通屏蔽规则")
     for name, entries in groups.items():
+        groups[name] = optimize_block(entries) if name == "block" else sorted(entries)
+    for name, rules in groups.items():
         path = Path(__file__).with_name(f"{name}.list")
-        path.write_text("".join(rule + "\n" for rule in sorted(entries)), encoding="utf-8")
+        path.write_text("".join(rule + "\n" for rule in rules), encoding="utf-8")
     print(f"跳过 {skipped} 条不支持的规则", file=sys.stderr)
 
 
